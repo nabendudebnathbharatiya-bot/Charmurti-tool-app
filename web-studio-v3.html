@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic Mobile Editor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* --- EDITOR UI STYLES (High Z-Index to stay on top) --- */
+        #editor-ui {
+            font-family: 'Segoe UI', sans-serif;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 0;
+            z-index: 10000; /* Always on top */
+        }
+
+        /* Floating Menu Button */
+        .fab-menu {
+            position: fixed;
+            bottom: 20px; right: 20px;
+            width: 60px; height: 60px;
+            background: #6c5ce7; color: white;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            z-index: 10001;
+        }
+
+        /* Bottom Sheet (Editor Panel) */
+        .editor-sheet {
+            position: fixed;
+            bottom: -100%; left: 0; width: 100%;
+            background: white;
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.2);
+            transition: 0.3s;
+            z-index: 10002;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .editor-sheet.active { bottom: 0; }
+
+        .sheet-header { display: flex; justify-content: space-between; font-weight: bold; color: #555; margin-bottom: 10px; }
+        
+        textarea {
+            width: 100%; height: 100px;
+            border: 1px solid #ddd; border-radius: 8px;
+            padding: 10px; font-size: 16px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; }
+        .btn-cancel { background: #dfe6e9; color: #333; }
+        .btn-save { background: #00b894; color: white; }
+
+        /* Full Screen Import/Export Modal */
+        .full-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #f0f2f5; z-index: 10005;
+            display: none; flex-direction: column; padding: 20px; box-sizing: border-box;
+        }
+        .full-modal textarea { height: 70%; margin-bottom: 20px; }
+        
+        /* Highlight Hover Effect */
+        .editable-highlight {
+            outline: 2px dashed #0984e3 !important;
+            cursor: pointer;
+            background: rgba(9, 132, 227, 0.1);
+        }
+
+        /* USER CONTENT AREA */
+        #user-canvas {
+            width: 100%;
+            min-height: 100vh;
+            /* No default styles to avoid conflict */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="user-canvas">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; text-align:center; font-family:sans-serif; color:#555;">
+            <h1>👋 স্বাগতম!</h1>
+            <p>নিচের <b>(+)</b> বাটনে ক্লিক করে <b>"Paste Code"</b> এ চাপ দিন।<br>এরপর যেকোনো লেখার ওপর ট্যাপ করলেই এডিট করা যাবে।</p>
+        </div>
+    </div>
+
+    <div id="editor-ui">
+        
+        <div class="fab-menu" onclick="toggleMenu()">
+            <i class="fas fa-bars"></i>
+        </div>
+
+        <div id="actionMenu" class="editor-sheet" style="height:auto; padding-bottom:30px;">
+            <div class="sheet-header">মেনু</div>
+            <button class="btn" style="background:#fdcb6e; color:black;" onclick="openImport()">📥 কোড পেস্ট করুন (Import)</button>
+            <button class="btn" style="background:#0984e3; color:white;" onclick="exportCode()">💾 কোড সেভ করুন (Save)</button>
+            <button class="btn btn-cancel" onclick="closeMenu()">বন্ধ করুন</button>
+        </div>
+
+        <div id="textEditor" class="editor-sheet">
+            <div class="sheet-header">
+                <span id="editLabel">Text Edit</span>
+                <span onclick="closeEditor()" style="color:red;">✖</span>
+            </div>
+            <textarea id="editInput"></textarea>
+            <div class="btn-row">
+                <button class="btn btn-save" onclick="saveEdit()">✅ পরিবর্তন করুন</button>
+            </div>
+        </div>
+
+        <div id="fullModal" class="full-modal">
+            <h3 id="modalTitle">HTML Code</h3>
+            <textarea id="modalInput" placeholder="Paste your code here..."></textarea>
+            <div class="btn-row">
+                <button class="btn btn-cancel" onclick="closeModal()">Close</button>
+                <button id="modalActionBtn" class="btn btn-save" onclick="runImport()">Load Code</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Variables
+        const canvas = document.getElementById('user-canvas');
+        let currentElement = null; // The element currently being edited
+
+        // --- 1. CORE: LOAD & PARSE CODE ---
+        function runImport() {
+            const code = document.getElementById('modalInput').value;
+            if(!code.trim()) return;
+
+            // Direct injection (Safest way locally)
+            canvas.innerHTML = code;
+            
+            // Re-attach listeners to ALL elements
+            attachListeners();
+            
+            closeModal();
+            closeMenu();
+        }
+
+        // --- 2. CLICK TO EDIT LOGIC ---
+        function attachListeners() {
+            // Select every visible element inside canvas
+            const elements = canvas.querySelectorAll('*');
+
+            elements.forEach(el => {
+                // Skip scripts, styles, and hidden inputs
+                if(['SCRIPT', 'STYLE', 'LINK', 'META'].includes(el.tagName)) return;
+
+                // Add Click Event
+                el.addEventListener('click', function(e) {
+                    // Prevent default link clicks
+                    if(el.tagName === 'A') e.preventDefault();
+                    
+                    // Stop bubbling (so clicking a bold text inside a paragraph doesn't trigger both)
+                    e.stopPropagation();
+
+                    startEditing(el);
+                });
+
+                // Add Visual Feedback (Optional styling via JS to avoid CSS conflict)
+                el.addEventListener('mouseover', () => el.style.outline = "2px dashed #0984e3");
+                el.addEventListener('mouseout', () => el.style.outline = "none");
+            });
+        }
+
+        function startEditing(el) {
+            currentElement = el;
+            const editor = document.getElementById('textEditor');
+            const input = document.getElementById('editInput');
+            const label = document.getElementById('editLabel');
+
+            // Determine what we are editing
+            if(el.tagName === 'IMG') {
+                label.innerText = "Edit Image Link";
+                input.value = el.src;
+            } else if (el.tagName === 'A') {
+                // Ask user: Edit text or Link?
+                const choice = confirm("আপনি কি লিঙ্কের ঠিকানা (URL) বদলাতে চান?\nCancel চাপলে লেখার টেক্সট এডিট হবে।");
+                if(choice) {
+                    label.innerText = "Edit URL (Href)";
+                    input.value = el.getAttribute('href');
+                    currentElement = { el: el, type: 'href' }; // Special marker
+                } else {
+                    label.innerText = "Edit Link Text";
+                    input.value = el.innerText;
+                }
+            } else {
+                label.innerText = "Edit Text (<" + el.tagName.toLowerCase() + ">)";
+                input.value = el.innerText;
+            }
+
+            editor.classList.add('active');
+        }
+
+        function saveEdit() {
+            const val = document.getElementById('editInput').value;
+            
+            if(currentElement.type === 'href') {
+                currentElement.el.setAttribute('href', val);
+            } else if(currentElement.tagName === 'IMG') {
+                currentElement.src = val;
+            } else {
+                currentElement.innerText = val;
+            }
+
+            closeEditor();
+        }
+
+        // --- 3. EXPORT ---
+        function exportCode() {
+            // Clone canvas to clean up any temporary styles (like outlines)
+            const clone = canvas.cloneNode(true);
+            const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edited Page</title>
+<style>
+/* Original styles should be pasted here if they were in head */
+body { margin: 0; }
+</style>
+</head>
+<body>
+${clone.innerHTML}
+</body>
+</html>`;
+            
+            document.getElementById('modalTitle').innerText = "Final Code (Copy This)";
+            document.getElementById('modalInput').value = html;
+            document.getElementById('modalActionBtn').innerText = "Copy";
+            document.getElementById('modalActionBtn').onclick = function() {
+                document.getElementById('modalInput').select();
+                document.execCommand('copy');
+                alert("Copied!");
+            };
+            
+            document.getElementById('fullModal').style.display = 'flex';
+            closeMenu();
+        }
+
+        // --- UI HELPERS ---
+        function toggleMenu() {
+            const menu = document.getElementById('actionMenu');
+            if(menu.classList.contains('active')) menu.classList.remove('active');
+            else menu.classList.add('active');
+        }
+        function closeMenu() { document.getElementById('actionMenu').classList.remove('active'); }
+        
+        function openImport() {
+            document.getElementById('modalTitle').innerText = "Paste HTML Code";
+            document.getElementById('modalInput').value = "";
+            document.getElementById('modalActionBtn').innerText = "Load Code";
+            document.getElementById('modalActionBtn').onclick = runImport;
+            document.getElementById('fullModal').style.display = 'flex';
+            closeMenu();
+        }
+        function closeModal() { document.getElementById('fullModal').style.display = 'none'; }
+        
+        function closeEditor() { document.getElementById('textEditor').classList.remove('active'); }
+
+    </script>
+</body>
+</html>

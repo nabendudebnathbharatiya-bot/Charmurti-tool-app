@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Card Structure Manager</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; background: #dfe6e9; padding-bottom: 80px; }
+
+        /* --- TOP BAR --- */
+        .header {
+            background: #2d3436; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000;
+        }
+        .btn { padding: 8px 15px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .btn-import { background: #fdcb6e; color: #2d3436; }
+        .btn-save { background: #00b894; color: white; }
+
+        /* --- MAIN AREA --- */
+        #work-area {
+            min-height: 90vh; background: white; padding: 10px;
+        }
+        
+        /* Selection Highlight */
+        .selected-box {
+            outline: 3px solid #0984e3 !important;
+            box-shadow: 0 0 15px rgba(9, 132, 227, 0.4) !important;
+            background: rgba(9, 132, 227, 0.05);
+            cursor: pointer;
+        }
+
+        /* --- BOTTOM ACTION BAR --- */
+        #action-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: #2d3436; padding: 10px;
+            display: flex; gap: 10px; overflow-x: auto;
+            transform: translateY(100%); transition: 0.3s;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.3);
+            z-index: 2000;
+        }
+        #action-bar.active { transform: translateY(0); }
+
+        .action-btn {
+            flex: 1; min-width: 80px; padding: 12px; border: none; border-radius: 5px;
+            color: white; font-weight: bold; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer;
+        }
+        
+        .bg-blue { background: #0984e3; }
+        .bg-green { background: #00b894; }
+        .bg-red { background: #ff7675; }
+        .bg-orange { background: #e17055; }
+        .bg-purple { background: #6c5ce7; }
+
+        /* MODAL */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 3000; justify-content: center; align-items: center;
+        }
+        .modal-box { background: white; width: 90%; padding: 20px; border-radius: 8px; }
+        textarea { width: 100%; height: 200px; border: 1px solid #ccc; padding: 10px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div style="font-weight:bold;">📦 Card Manager</div>
+        <div style="display:flex; gap:10px;">
+            <button class="btn btn-import" onclick="openModal('import')">Paste</button>
+            <button class="btn btn-save" onclick="openModal('export')">Copy</button>
+        </div>
+    </div>
+
+    <div id="work-area">
+        <div style="text-align:center; padding-top:100px; color:#aaa;">
+            <h3>Step 1: Paste Code</h3>
+            <p>Click the yellow Paste button above.</p>
+        </div>
+    </div>
+
+    <div id="action-bar">
+        <button class="action-btn bg-purple" onclick="selectParent()">
+            <i class="fas fa-arrow-up"></i> Parent
+        </button>
+        
+        <button class="action-btn bg-green" onclick="cloneItem()">
+            <i class="fas fa-clone"></i> Clone
+        </button>
+        
+        <button class="action-btn bg-orange" onclick="moveItem('up')">
+            <i class="fas fa-chevron-up"></i> Up
+        </button>
+        
+        <button class="action-btn bg-orange" onclick="moveItem('down')">
+            <i class="fas fa-chevron-down"></i> Down
+        </button>
+        
+        <button class="action-btn bg-red" onclick="deleteItem()">
+            <i class="fas fa-trash"></i> Delete
+        </button>
+        
+        <button class="action-btn" style="background:#555;" onclick="deselect()">
+            <i class="fas fa-times"></i> Close
+        </button>
+    </div>
+
+    <div id="codeModal" class="modal">
+        <div class="modal-box">
+            <h3 id="modalTitle">HTML Code</h3>
+            <textarea id="codeBox" placeholder="Paste HTML here..."></textarea>
+            <div style="margin-top:10px; text-align:right;">
+                <button class="btn" onclick="closeModal()" style="background:#ccc;">Cancel</button>
+                <button id="modalAction" class="btn btn-save">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const workArea = document.getElementById('work-area');
+        const actionBar = document.getElementById('action-bar');
+        let currentElement = null;
+
+        // --- 1. LOAD CODE ---
+        function loadCode(code) {
+            workArea.innerHTML = code;
+            attachListeners();
+            closeModal();
+        }
+
+        // --- 2. CLICK LISTENERS ---
+        function attachListeners() {
+            const allElements = workArea.querySelectorAll('*');
+            allElements.forEach(el => {
+                // Prevent editing scripts/styles
+                if(el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+
+                el.onclick = function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectElement(el);
+                };
+            });
+        }
+
+        // --- 3. SELECTION LOGIC ---
+        function selectElement(el) {
+            if(currentElement) currentElement.classList.remove('selected-box');
+            currentElement = el;
+            currentElement.classList.add('selected-box');
+            actionBar.classList.add('active');
+        }
+
+        function deselect() {
+            if(currentElement) currentElement.classList.remove('selected-box');
+            currentElement = null;
+            actionBar.classList.remove('active');
+        }
+
+        // --- 4. ACTIONS (THE MAIN PART) ---
+        
+        // Select Parent (যদি ভুল করে ছবিতে ক্লিক পরে)
+        function selectParent() {
+            if(currentElement && currentElement.parentElement !== workArea) {
+                selectElement(currentElement.parentElement);
+            } else {
+                alert("No parent card found!");
+            }
+        }
+
+        // Clone (ডুপ্লিকেট করা)
+        function cloneItem() {
+            if(!currentElement) return;
+            const clone = currentElement.cloneNode(true);
+            clone.classList.remove('selected-box'); // Remove selection style from clone
+            
+            // Re-attach listener to the new clone so it can be clicked too
+            clone.onclick = function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                selectElement(clone);
+            };
+            // Also attach listeners to children of clone
+            clone.querySelectorAll('*').forEach(child => {
+                 child.onclick = function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectElement(child);
+                };
+            });
+
+            // Insert after current
+            if(currentElement.nextSibling) {
+                currentElement.parentNode.insertBefore(clone, currentElement.nextSibling);
+            } else {
+                currentElement.parentNode.appendChild(clone);
+            }
+        }
+
+        // Move Up/Down
+        function moveItem(dir) {
+            if(!currentElement) return;
+            const parent = currentElement.parentNode;
+            
+            if(dir === 'up' && currentElement.previousElementSibling) {
+                parent.insertBefore(currentElement, currentElement.previousElementSibling);
+            } else if (dir === 'down' && currentElement.nextElementSibling) {
+                parent.insertBefore(currentElement.nextElementSibling, currentElement);
+            }
+            // Scroll to keep in view
+            currentElement.scrollIntoView({behavior: "smooth", block: "center"});
+        }
+
+        // Delete
+        function deleteItem() {
+            if(currentElement && confirm("Delete this item?")) {
+                currentElement.remove();
+                deselect();
+            }
+        }
+
+        // --- 5. IMPORT / EXPORT ---
+        function openModal(type) {
+            const modal = document.getElementById('codeModal');
+            const box = document.getElementById('codeBox');
+            const btn = document.getElementById('modalAction');
+            
+            modal.style.display = 'flex';
+            
+            if(type === 'import') {
+                document.getElementById('modalTitle').innerText = "Paste Code";
+                box.value = '';
+                btn.innerText = "Load";
+                btn.onclick = function() { loadCode(box.value); };
+            } else {
+                // Export: Clean up selection class first
+                if(currentElement) currentElement.classList.remove('selected-box');
+                
+                document.getElementById('modalTitle').innerText = "Copy Code";
+                box.value = workArea.innerHTML;
+                btn.innerText = "Copy";
+                btn.onclick = function() {
+                    box.select();
+                    document.execCommand('copy');
+                    alert("Copied!");
+                };
+            }
+        }
+        function closeModal() { document.getElementById('codeModal').style.display = 'none'; }
+
+    </script>
+</body>
+</html>

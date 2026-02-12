@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Final Editor</title>
+    <style>
+        :root { --primary: #6c5ce7; --bg: #dfe6e9; --white: #ffffff; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .card { background: var(--white); border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 25px; margin-bottom: 20px; }
+        h2 { margin-top: 0; color: #2d3436; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        textarea, input { width: 100%; padding: 10px; border: 1px solid #b2bec3; border-radius: 5px; box-sizing: border-box; margin-bottom: 10px; }
+        
+        .btn { padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; width: 100%; font-size: 16px; margin-top: 5px; }
+        .btn-blue { background: var(--primary); }
+        .btn-green { background: #00b894; }
+
+        /* Form Styling */
+        .form-group { 
+            background: #f8f9fa; 
+            border-left: 4px solid var(--primary); 
+            padding: 15px; 
+            margin-bottom: 15px; 
+            border-radius: 4px; 
+            position: relative;
+        }
+        .tag-badge { 
+            position: absolute; top: 0; right: 0; 
+            background: #eee; padding: 2px 8px; 
+            font-size: 10px; color: #555; 
+            border-bottom-left-radius: 5px;
+        }
+        .input-label { font-size: 12px; font-weight: bold; color: #444; margin-top: 5px; display: block; }
+
+        /* Specific Inputs */
+        .link-inp { background: #e3f2fd; border-color: #90caf9; }
+        .img-inp { background: #fff3e0; border-color: #ffcc80; }
+
+        #hidden-parser { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div class="card">
+            <h2>১. কোড দিন (Cleaner Mode)</h2>
+            <p style="font-size:12px; color:#666;">এটি ডুপ্লিকেট ট্যাগ রিমুভ করবে এবং পপ-আপ সহ সব এডিট করতে দেবে।</p>
+            <textarea id="inputCode" rows="6" placeholder="Paste HTML here..."></textarea>
+            <button class="btn btn-blue" onclick="processCode()">এডিট শুরু করুন</button>
+        </div>
+
+        <div class="card" id="editorSection" style="display: none;">
+            <h2>২. এডিটর (Hidden Content Supported)</h2>
+            <div id="formContainer"></div>
+            <button class="btn btn-green" onclick="generateFinal()">ফাইনাল কোড নিন</button>
+        </div>
+
+        <div class="card" id="outputSection" style="display: none;">
+            <h2>৩. ক্লিন আউটপুট</h2>
+            <textarea id="finalOutput" rows="8"></textarea>
+            <button class="btn btn-blue" onclick="copyText()">কপি করুন</button>
+        </div>
+
+    </div>
+
+    <div id="hidden-parser"></div>
+
+    <script>
+        let originalHead = '';
+        let isFullPage = false;
+
+        function processCode() {
+            const rawCode = document.getElementById('inputCode').value;
+            if (!rawCode.trim()) return alert("কোড দিন!");
+
+            const parserDiv = document.getElementById('hidden-parser');
+            const formContainer = document.getElementById('formContainer');
+            formContainer.innerHTML = '';
+
+            // --- 1. CLEANING LOGIC (Fix Duplicate Tags) ---
+            if (rawCode.includes('<html') || rawCode.includes('<body')) {
+                isFullPage = true;
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(rawCode, 'text/html');
+                
+                // Store Head for later (cleanly)
+                originalHead = doc.head.innerHTML;
+                // Store Body content only
+                parserDiv.innerHTML = doc.body.innerHTML;
+            } else {
+                isFullPage = false;
+                originalHead = '';
+                parserDiv.innerHTML = rawCode;
+            }
+
+            // --- 2. GENERATE FIELDS (Deep Search) ---
+            const elements = parserDiv.querySelectorAll('*');
+            let count = 0;
+
+            elements.forEach((el, index) => {
+                // Filter out non-editable tags
+                if (['SCRIPT', 'STYLE', 'META', 'LINK', 'BR', 'HR', 'TITLE', 'HEAD', 'HTML', 'BODY'].includes(el.tagName)) return;
+
+                el.setAttribute('data-id', index);
+
+                // Check for editable content
+                // use textContent instead of innerText to find HIDDEN (Pop-up) text
+                const text = el.childNodes.length > 0 && el.childNodes[0].nodeType === 3 ? el.childNodes[0].nodeValue.trim() : "";
+                const isImg = el.tagName === 'IMG';
+                const isLink = el.tagName === 'A';
+                
+                // Skip if empty container
+                if (!text && !isImg && !isLink) return;
+
+                count++;
+                const div = document.createElement('div');
+                div.className = 'form-group';
+                div.innerHTML = `<span class="tag-badge">&lt;${el.tagName.toLowerCase()}&gt;</span>`;
+
+                // A. Text Input (Even inside Pop-ups)
+                if (text) {
+                    div.innerHTML += `<label class="input-label">টেক্সট:</label>`;
+                    const inp = document.createElement('input');
+                    inp.type = 'text';
+                    inp.value = text;
+                    // Update Logic
+                    inp.oninput = function() {
+                        const target = parserDiv.querySelector(`[data-id="${index}"]`);
+                        if(target && target.childNodes[0]) target.childNodes[0].nodeValue = this.value;
+                    };
+                    div.appendChild(inp);
+                }
+
+                // B. Link Input
+                if (isLink) {
+                    div.innerHTML += `<label class="input-label">লিংক (URL):</label>`;
+                    const inp = document.createElement('input');
+                    inp.className = 'link-inp';
+                    inp.type = 'text';
+                    inp.value = el.getAttribute('href') || '#';
+                    inp.oninput = function() {
+                        const target = parserDiv.querySelector(`[data-id="${index}"]`);
+                        if(target) target.setAttribute('href', this.value);
+                    };
+                    div.appendChild(inp);
+                }
+
+                // C. Image Input
+                if (isImg) {
+                    div.innerHTML += `<label class="input-label">ছবির সোর্স (SRC):</label>`;
+                    const inp = document.createElement('input');
+                    inp.className = 'img-inp';
+                    inp.type = 'text';
+                    inp.value = el.getAttribute('src');
+                    inp.oninput = function() {
+                        const target = parserDiv.querySelector(`[data-id="${index}"]`);
+                        if(target) target.setAttribute('src', this.value);
+                    };
+                    div.appendChild(inp);
+                }
+
+                formContainer.appendChild(div);
+            });
+
+            if(count === 0) formContainer.innerHTML = "<p>এডিট করার মতো কিছু পাওয়া যায়নি।</p>";
+
+            document.getElementById('editorSection').style.display = 'block';
+            document.getElementById('outputSection').style.display = 'none';
+        }
+
+        function generateFinal() {
+            const parserDiv = document.getElementById('hidden-parser');
+            
+            // Clean attributes
+            parserDiv.querySelectorAll('[data-id]').forEach(el => el.removeAttribute('data-id'));
+            
+            let finalBody = parserDiv.innerHTML;
+            let finalHTML = '';
+
+            // --- 3. RE-PACKAGING (One Time Only) ---
+            if (isFullPage) {
+                finalHTML = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+${originalHead}
+</head>
+<body>
+${finalBody}
+</body>
+</html>`;
+            } else {
+                finalHTML = finalBody;
+            }
+
+            document.getElementById('finalOutput').value = finalHTML;
+            document.getElementById('outputSection').style.display = 'block';
+            document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copyText() {
+            document.getElementById('finalOutput').select();
+            document.execCommand('copy');
+            alert('কপি হয়েছে!');
+        }
+    </script>
+</body>
+</html>

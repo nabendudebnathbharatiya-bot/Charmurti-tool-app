@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>চক্রধামের চারমূর্তি</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --primary: #6c5ce7;
+            --bg-light: #f4f6f8;
+            --text-light: #2d3436;
+            --card-light: #ffffff;
+            --header-bg: #2d3436;
+            --header-text: #00cec9;
+        }
+
+        body.dark-mode {
+            --bg-light: #1e272e;
+            --text-light: #d2dae2;
+            --card-light: #2f3640;
+            --primary: #00d2d3;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-light);
+            color: var(--text-light);
+            padding-top: 60px;
+            transition: 0.3s;
+        }
+
+        /* HEADER */
+        header {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 60px;
+            background-color: var(--header-bg); color: var(--header-text);
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 15px; z-index: 1000; box-sizing: border-box;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .app-name { font-size: 18px; font-weight: bold; }
+        .header-sub { font-size: 15px; color: rgb(255, 255, 255); }
+        .back-btn {
+            text-decoration: none;
+            color: white; background: #ff7675;
+            padding: 5px 12px; border-radius: 20px; font-size: 14px; display: flex; align-items: center; gap: 5px;
+        }
+
+        /* AD BANNER */
+        .ad-banner {
+            width: 100%;
+            height: 100px;
+            background: #dfe6e9;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; color: #636e72;
+            position: sticky; top: 60px; z-index: 900;
+            transition: background-color 0.5s ease;
+        }
+
+        /* CONTROLS */
+        .controls-area { 
+            padding: 15px;
+            display: flex; flex-direction: column; gap: 10px; 
+        }
+        .search-box {
+            width: 100%;
+            padding: 12px; border-radius: 8px; border: 1px solid #ccc;
+            font-size: 16px; box-sizing: border-box;
+        }
+        .btn-toggle {
+            padding: 8px;
+            border: none; border-radius: 5px; cursor: pointer;
+            background: var(--primary); color: white; flex: 1;
+        }
+
+        /* APP GRID */
+        .app-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); gap: 15px; padding: 15px;
+        }
+        .app-card {
+            background: var(--card-light);
+            aspect-ratio: 1 / 1;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 10px; position: relative;
+            text-decoration: none; color: var(--text-light); border: 2px solid transparent;
+        }
+        .app-card:hover { border-color: var(--primary); }
+        .card-id {
+            position: absolute;
+            top: 5px; right: 5px;
+            background: var(--primary); color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px;
+        }
+        .app-icon { font-size: 30px; margin-bottom: 10px; color: var(--primary); }
+        .card-title { font-weight: bold; font-size: 14px; }
+
+        /* DETAILS SECTION */
+        .details-section {
+            padding: 20px;
+            margin-top: 10px; background: var(--card-light);
+            border-top: 4px solid var(--primary);
+        }
+        .detail-item { 
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee; padding-bottom: 10px; 
+        }
+        .detail-item h3 { margin: 0 0 5px 0; font-size: 15px; }
+        .detail-item p { margin: 0; font-size: 13px; opacity: 0.8; }
+
+        /* Font Size Helper */
+        body.large-font .card-title { font-size: 18px; }
+        body.large-font .detail-item p { font-size: 16px; }
+
+        @media (min-width: 600px) { .app-grid { grid-template-columns: repeat(4, 1fr); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-cubes" style="font-size:24px;"></i>
+            <div>
+                <div class="app-name">চক্রধামের চারমূর্তি</div>
+                <span class="header-sub">চারমূর্তি চতুর্ভুজ, জীবনে আনে সবুজ</span>
+            </div>
+        </div>
+        <a href="https://chakra-login-app.vercel.app/" class="back-btn">
+            Back <i class="fas fa-sign-out-alt"></i>
+        </a>
+    </header>
+
+    <div class="ad-banner" id="adBanner">Loading...</div>
+
+    <div class="controls-area">
+        <input type="text" id="searchInput" class="search-box" placeholder="🔍 অ্যাপ খুঁজুন..." onkeyup="filterApps()">
+        <div style="display:flex; gap:10px;">
+            <button class="btn-toggle" onclick="document.body.classList.toggle('dark-mode')">🌙 মোড</button>
+            <button class="btn-toggle" onclick="document.body.classList.toggle('large-font')">Font size</button>
+        </div>
+    </div>
+
+    <div class="app-grid" id="appGrid">
+        </div>
+
+    <div class="details-section">
+        <h2>ℹ️ বিস্তারিত তথ্য</h2>
+        <div id="detailsList">
+             </div>
+    </div>
+
+    <script>
+        // 1. Fetch and Render Data
+        async function loadData() {
+            try {
+                // Fetch Apps Data
+                const appResponse = await fetch('apps.json');
+                const apps = await appResponse.json();
+                renderApps(apps);
+
+                // Fetch Ads Data
+                const adResponse = await fetch('ads.json');
+                const ads = await adResponse.json();
+                startAdRotator(ads);
+
+            } catch (error) {
+                console.error("Error loading JSON data:", error);
+            }
+        }
+
+        // 2. Render Functions
+        function renderApps(apps) {
+            const gridContainer = document.getElementById('appGrid');
+            const listContainer = document.getElementById('detailsList');
+            
+            let gridHTML = '';
+            let listHTML = '';
+
+            apps.forEach(app => {
+                // Generate Grid Card
+                gridHTML += `
+                    <a href="${app.filename}" class="app-card" data-name="${app.name} ${app.displayId}">
+                        <span class="card-id">ID: ${app.id}</span>
+                        <i class="${app.icon} app-icon"></i>
+                        <div class="card-title">${app.filename}</div>
+                    </a>
+                `;
+
+                // Generate Detail Item
+                listHTML += `
+                    <div class="detail-item">
+                        <h3><i class="${app.icon}"></i> ${app.name} (ID: ${app.displayId})</h3>
+                        <p>${app.description}</p>
+                    </div>
+                `;
+            });
+
+            gridContainer.innerHTML = gridHTML;
+            listContainer.innerHTML = listHTML;
+        }
+
+        // 3. Search Logic
+        function filterApps() {
+            const input = document.getElementById('searchInput').value.toLowerCase();
+            const cards = document.querySelectorAll('.app-card');
+            const details = document.querySelectorAll('.detail-item');
+
+            cards.forEach(card => {
+                const name = card.getAttribute('data-name').toLowerCase();
+                card.style.display = name.includes(input) ? 'flex' : 'none';
+            });
+
+            // Optional: Filter details too based on inner text
+            details.forEach(item => {
+                const text = item.innerText.toLowerCase();
+                item.style.display = text.includes(input) ? 'block' : 'none';
+            });
+        }
+
+        // 4. Ad Banner Rotator Logic
+        function startAdRotator(ads) {
+            const banner = document.getElementById('adBanner');
+            let idx = 0;
+
+            // Initial Set
+            updateBanner(banner, ads[0]);
+
+            setInterval(() => {
+                idx = (idx + 1) % ads.length;
+                updateBanner(banner, ads[idx]);
+            }, 5000);
+        }
+
+        function updateBanner(element, adData) {
+            element.style.backgroundColor = adData.bgColor;
+            element.style.color = adData.textColor || '#636e72';
+            element.textContent = adData.text;
+        }
+
+        // Initialize
+        loadData();
+    </script>
+</body>
+</html>
